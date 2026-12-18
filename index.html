@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="SkyPulse – a responsive weather dashboard with current conditions, hourly trend and 5-day forecast powered by the OpenWeatherMap API." />
+  <meta name="theme-color" content="#0B1120" />
+  <title>SkyPulse · Weather Dashboard</title>
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230EA5E9'/%3E%3Ccircle cx='26' cy='26' r='9' fill='%23FDE047'/%3E%3Cpath d='M22 48h22a8 8 0 0 0 1-16 11 11 0 0 0-21-2 9 9 0 0 0-2 18z' fill='%23fff'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <!-- Apply saved theme before first paint (avoids a light/dark flash) -->
+  <script>
+    try {
+      var p = JSON.parse(localStorage.getItem('weatherPreferences') || '{}');
+      if (p.theme) document.documentElement.setAttribute('data-theme', p.theme);
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <!-- ES modules don't run from file:// — show a friendly hint if opened that way -->
+  <div class="file-warning" id="file-warning" hidden role="alert">
+    <strong>Run with a local server.</strong> ES modules can't load from <code>file://</code>.
+    Use VS Code “Live Server”, or run <code>npx serve .</code> in this folder, then open the shown URL.
+  </div>
+  <script>
+    if (location.protocol === 'file:') document.getElementById('file-warning').hidden = false;
+  </script>
+
+  <div class="app">
+    <!-- ================= SIDEBAR ================= -->
+    <aside class="sidebar" id="sidebar" aria-label="Search and saved locations">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><circle cx="26" cy="26" r="9" fill="#FDE047"/><path d="M22 48h22a8 8 0 0 0 1-16 11 11 0 0 0-21-2 9 9 0 0 0-2 18z" fill="#fff"/></svg>
+        </span>
+        <div>
+          <span class="brand-name">SkyPulse</span>
+          <span class="brand-sub">Weather Dashboard</span>
+        </div>
+        <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Close menu" data-icon="x"></button>
+      </div>
+
+      <!-- Search (ARIA combobox pattern) -->
+      <form class="search" id="search-form" role="search" autocomplete="off">
+        <label for="search-input" class="visually-hidden">Search for a city</label>
+        <span class="search-icon" data-icon="search"></span>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search city…"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="search-results"
+          aria-describedby="search-hint"
+          spellcheck="false"
+        />
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+        <span class="search-spinner" id="search-spinner" hidden aria-hidden="true"></span>
+        <ul class="search-results" id="search-results" role="listbox" aria-label="City suggestions" hidden></ul>
+        <span id="search-hint" class="visually-hidden">Type at least two letters. Use the up and down arrow keys to choose a suggestion.</span>
+      </form>
+
+      <button class="btn btn-ghost btn-block" id="geo-btn" type="button">
+        <span data-icon="locate"></span> Use my current location
+      </button>
+
+      <section class="side-section" aria-labelledby="fav-title">
+        <div class="side-heading">
+          <h2 id="fav-title"><span data-icon="star"></span> Favourites</h2>
+        </div>
+        <ul class="place-list" id="favorites-list"></ul>
+      </section>
+
+      <section class="side-section" aria-labelledby="recent-title">
+        <div class="side-heading">
+          <h2 id="recent-title"><span data-icon="clock"></span> Recent searches</h2>
+          <button class="link-btn" id="clear-recent" type="button">Clear</button>
+        </div>
+        <ul class="place-list" id="recent-list"></ul>
+      </section>
+
+      <footer class="side-footer">
+        <span class="mode-badge" id="mode-badge" hidden>Demo data</span>
+        <p>Data: <a href="https://openweathermap.org/api" target="_blank" rel="noopener">OpenWeatherMap</a></p>
+      </footer>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
+
+    <!-- ================= MAIN ================= -->
+    <main class="main" id="main" tabindex="-1">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
+        <div class="topbar-title">
+          <h1>Weather Overview</h1>
+          <p id="today-label">&nbsp;</p>
+        </div>
+        <div class="topbar-actions">
+          <div class="segmented" role="radiogroup" aria-label="Temperature units">
+            <button type="button" role="radio" data-units="metric" aria-checked="true">°C</button>
+            <button type="button" role="radio" data-units="imperial" aria-checked="false">°F</button>
+          </div>
+          <button class="icon-btn" id="refresh-btn" type="button" aria-label="Refresh weather" title="Refresh" data-icon="refresh"></button>
+          <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch to light theme" title="Toggle theme"></button>
+          <button class="icon-btn" id="settings-btn" type="button" aria-label="Open settings" title="Settings" data-icon="settings"></button>
+        </div>
+      </header>
+
+      <!-- Screen-reader announcements -->
+      <p class="visually-hidden" id="live-region" aria-live="polite" aria-atomic="true"></p>
+
+      <!-- Onboarding (shown when no API key yet) -->
+      <section class="state-card" id="onboarding" hidden aria-labelledby="onb-title">
+        <div class="state-icon" data-icon="key"></div>
+        <h2 id="onb-title">Connect to OpenWeatherMap</h2>
+        <p>Add your free API key to see live weather, or explore the dashboard with built-in sample data.</p>
+        <div class="state-actions">
+          <button class="btn btn-primary" type="button" data-action="open-settings">Add API key</button>
+          <button class="btn btn-ghost" type="button" data-action="demo">Try demo mode</button>
+        </div>
+        <p class="state-note">Get a free key at <a href="https://home.openweathermap.org/users/sign_up" target="_blank" rel="noopener">openweathermap.org</a>. New keys can take up to 2 hours to activate.</p>
+      </section>
+
+      <!-- Error state -->
+      <section class="state-card state-error" id="error-view" hidden role="alert" aria-labelledby="err-title">
+        <div class="state-icon" data-icon="alert"></div>
+        <h2 id="err-title">Something went wrong</h2>
+        <p id="err-message">We couldn't load the weather.</p>
+        <div class="state-actions">
+          <button class="btn btn-primary" type="button" data-action="retry">Try again</button>
+          <button class="btn btn-ghost" type="button" data-action="open-settings">Settings</button>
+        </div>
+      </section>
+
+      <!-- Dashboard -->
+      <div class="dashboard" id="dashboard" hidden aria-busy="false">
+        <!-- Current weather -->
+        <section class="card hero" id="hero" aria-labelledby="hero-city">
+          <div class="hero-top">
+            <div>
+              <p class="hero-eyebrow"><span data-icon="pin"></span> <span id="hero-local-time">—</span></p>
+              <h2 class="hero-city" id="hero-city">—</h2>
+            </div>
+            <button class="fav-btn" id="fav-btn" type="button" aria-pressed="false" aria-label="Add to favourites" data-icon="star"></button>
+          </div>
+          <div class="hero-body">
+            <div class="hero-icon" id="hero-icon"></div>
+            <div class="hero-temp-wrap">
+              <p class="hero-temp"><span id="hero-temp">--</span><span class="hero-unit" id="hero-unit">°C</span></p>
+              <p class="hero-desc" id="hero-desc">—</p>
+            </div>
+          </div>
+          <dl class="hero-stats">
+            <div><dt>Feels like</dt><dd id="hero-feels">--</dd></div>
+            <div><dt>High</dt><dd id="hero-high">--</dd></div>
+            <div><dt>Low</dt><dd id="hero-low">--</dd></div>
+            <div><dt>Rain chance</dt><dd id="hero-pop">--</dd></div>
+          </dl>
+          <p class="hero-updated" id="hero-updated"></p>
+        </section>
+
+        <!-- Highlights -->
+        <section class="card highlights" aria-labelledby="hl-title">
+          <div class="card-head"><h2 id="hl-title">Today's highlights</h2></div>
+          <div class="hl-grid">
+            <article class="tile">
+              <h3><span data-icon="droplet"></span> Humidity</h3>
+              <p class="tile-value"><span id="hl-humidity">--</span><small>%</small></p>
+              <div class="meter" role="meter" aria-label="Humidity" aria-valuemin="0" aria-valuemax="100" id="hl-humidity-meter"><span></span></div>
+              <p class="tile-note" id="hl-humidity-note">&nbsp;</p>
+            </article>
+            <article class="tile">
+              <h3><span data-icon="wind"></span> Wind</h3>
+              <div class="tile-row">
+                <p class="tile-value"><span id="hl-wind">--</span><small id="hl-wind-unit">km/h</small></p>
+                <div class="compass" aria-hidden="true"><span class="compass-needle" id="hl-compass"></span><i>N</i></div>
+              </div>
+              <p class="tile-note" id="hl-wind-note">&nbsp;</p>
+            </article>
+            <article class="tile">
+              <h3><span data-icon="gauge"></span> Pressure</h3>
+              <p class="tile-value"><span id="hl-pressure">--</span><small id="hl-pressure-unit">hPa</small></p>
+              <p class="tile-note" id="hl-pressure-note">&nbsp;</p>
+            </article>
+            <article class="tile">
+              <h3><span data-icon="eye"></span> Visibility</h3>
+              <p class="tile-value"><span id="hl-visibility">--</span><small id="hl-visibility-unit">km</small></p>
+              <p class="tile-note" id="hl-visibility-note">&nbsp;</p>
+            </article>
+            <article class="tile">
+              <h3><span data-icon="cloud"></span> Cloud cover</h3>
+              <p class="tile-value"><span id="hl-clouds">--</span><small>%</small></p>
+              <div class="meter meter-alt" role="meter" aria-label="Cloud cover" aria-valuemin="0" aria-valuemax="100" id="hl-clouds-meter"><span></span></div>
+              <p class="tile-note" id="hl-clouds-note">&nbsp;</p>
+            </article>
+            <article class="tile tile-sun">
+              <h3><span data-icon="sunrise"></span> Sunrise &amp; sunset</h3>
+              <svg class="sun-arc" viewBox="0 0 200 92" aria-hidden="true">
+                <path d="M10 85 A90 78 0 0 1 190 85" class="sun-arc-track"/>
+                <path d="M10 85 A90 78 0 0 1 190 85" class="sun-arc-progress" id="sun-progress" pathLength="100"/>
+                <circle r="7" class="sun-dot" id="sun-dot" cx="10" cy="85"/>
+              </svg>
+              <div class="sun-times">
+                <span><small>Sunrise</small><b id="hl-sunrise">--</b></span>
+                <span><small>Sunset</small><b id="hl-sunset">--</b></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Hourly -->
+        <section class="card hourly" aria-labelledby="hourly-title">
+          <div class="card-head">
+            <h2 id="hourly-title">Next 24 hours</h2>
+            <span class="card-sub">3-hour steps</span>
+          </div>
+          <div class="hourly-chart" id="hourly-chart"></div>
+        </section>
+
+        <!-- 5-day -->
+        <section class="card daily" aria-labelledby="daily-title">
+          <div class="card-head">
+            <h2 id="daily-title">5-day forecast</h2>
+          </div>
+          <ol class="daily-list" id="daily-list"></ol>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ================= SETTINGS DIALOG ================= -->
+  <dialog class="dialog" id="settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog" id="settings-form">
+      <header class="dialog-head">
+        <h2 id="settings-title">Settings</h2>
+        <button class="icon-btn" value="cancel" type="submit" formnovalidate aria-label="Close settings" data-icon="x"></button>
+      </header>
+
+      <div class="field">
+        <label for="set-api-key">OpenWeatherMap API key</label>
+        <input id="set-api-key" name="apiKey" type="password" placeholder="Paste your API key" autocomplete="off" spellcheck="false" />
+        <p class="field-hint" id="api-key-hint">Stored only in this browser's Local Storage.</p>
+      </div>
+
+      <div class="field">
+        <label for="set-default-city">Default city</label>
+        <input id="set-default-city" name="defaultCity" type="text" placeholder="e.g. London" required />
+      </div>
+
+      <fieldset class="field">
+        <legend>Units</legend>
+        <div class="radio-row">
+          <label><input type="radio" name="units" value="metric" /> Metric (°C, km/h)</label>
+          <label><input type="radio" name="units" value="imperial" /> Imperial (°F, mph)</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Theme</legend>
+        <div class="radio-row">
+          <label><input type="radio" name="theme" value="dark" /> Dark</label>
+          <label><input type="radio" name="theme" value="light" /> Light</label>
+        </div>
+      </fieldset>
+
+      <label class="switch-row">
+        <input type="checkbox" name="demoMode" id="set-demo" />
+        <span>Use demo data (no API key needed)</span>
+      </label>
+
+      <footer class="dialog-foot">
+        <button class="btn btn-danger-ghost" type="button" id="reset-btn"><span data-icon="trash"></span> Reset all data</button>
+        <div>
+          <button class="btn btn-ghost" value="cancel" type="submit" formnovalidate>Cancel</button>
+          <button class="btn btn-primary" value="save" type="submit">Save</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="assertive"></div>
+
+  <!-- Your API key (git-ignored). Copy js/config.example.js → js/config.js. If the file is missing the app still runs. -->
+  <script src="js/config.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

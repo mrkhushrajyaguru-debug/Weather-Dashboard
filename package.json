@@ -1,0 +1,15 @@
+{
+  "name": "skypulse-weather-dashboard",
+  "version": "1.0.0",
+  "description": "Week 6 project \u2013 Weather Dashboard using the OpenWeatherMap API, async/await and Local Storage",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve . -l 5500",
+    "test": "node --test tests/storage.test.js tests/api.test.js tests/config.test.js",
+    "check-key": "node scripts/check-key.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
